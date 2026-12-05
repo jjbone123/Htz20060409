@@ -49,6 +49,7 @@ def _major_group(major):
 # 数据存储（SQLite 持久化，阶段 3.1；JSON 迁移后保留作备份）
 # ============================================================
 import db as _db
+import recommend as _rec  # 岗位推荐引擎（规则评分 + 随机森林，纯标准库）
 DB_PATH = os.path.join(DATA_DIR, "app.db")
 _db.init_db(DB_PATH)
 
@@ -976,6 +977,7 @@ def job_create(u):
         return jsonify({"ok": False, "msg": "五大维度权重之和必须为 100"}), 400
     jobs.append(job)
     save_jobs(jobs)
+    _invalidate_rf()
     return jsonify({"ok": True, "data": job})
 
 @app.put("/api/jobs/<jid>")
@@ -998,6 +1000,7 @@ def job_update(u, jid):
     if sum(job["weights"].values()) != 100:
         return jsonify({"ok": False, "msg": "五大维度权重之和必须为 100"}), 400
     save_jobs(jobs)
+    _invalidate_rf()
     return jsonify({"ok": True, "data": job})
 
 @app.delete("/api/jobs/<jid>")
@@ -1006,6 +1009,7 @@ def job_delete(u, jid):
     jobs = get_jobs()
     jobs = [j for j in jobs if j["id"] != jid]
     save_jobs(jobs)
+    _invalidate_rf()
     return jsonify({"ok": True})
 
 # ---------- AI 智能匹配 ----------
@@ -1021,6 +1025,37 @@ def do_match(u):
     if not record:
         return jsonify({"ok": False, "msg": "岗位不存在"}), 404
     return jsonify({"ok": True, "data": record})
+
+# ---------- 岗位推荐（学生 → 岗位，反向匹配 + 能力诊断） ----------
+_RF_LOCK = threading.Lock()
+_RF_MODEL = None
+
+def _invalidate_rf():
+    """岗位增删改后调用，使内存中的随机森林模型失效，下次推荐时重建。"""
+    global _RF_MODEL
+    _RF_MODEL = None
+
+def _get_rf(jobs):
+    """懒加载随机森林模型（首次训练约 2-3 秒，之后读缓存 / 内存复用）。"""
+    global _RF_MODEL
+    if _RF_MODEL is None:
+        with _RF_LOCK:
+            if _RF_MODEL is None:
+                cache = os.path.join(DATA_DIR, "rf_model.json")
+                _RF_MODEL = _rec.build_forest(jobs, cache_path=cache)
+    return _RF_MODEL
+
+@app.get("/api/recommend/<sid>")
+@_need_auth
+def student_recommend(u, sid):
+    s = next((x for x in get_students() if x["id"] == sid), None)
+    if not s:
+        return jsonify({"ok": False, "msg": "学生不存在"}), 404
+    jobs = get_jobs()
+    if not jobs:
+        return jsonify({"ok": False, "msg": "暂无岗位，请先在「岗位管理」中创建岗位"}), 400
+    rf = _get_rf(jobs)
+    return jsonify({"ok": True, "data": _rec.recommend(s, jobs, rf)})
 
 # ---------- 报告中心 ----------
 @app.get("/api/matches")

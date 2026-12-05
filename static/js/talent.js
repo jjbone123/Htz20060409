@@ -36,7 +36,7 @@
         '<td class="num">' + esc(s.sci_count) + '</td>' +
         '<td class="num">' + (s.weighted !== null ? esc(s.weighted) : '—') + '</td>' +
         '<td>' + (s.rating === '-' ? '<span class="badge -">—</span>' : badgeHtml(s.rating)) + '</td>' +
-        '<td><button class="link-btn view-btn" data-id="' + esc(s.id) + '">查看画像</button></td>' +
+        '<td><button class="link-btn view-btn" data-id="' + esc(s.id) + '">查看画像</button> <button class="link-btn rec-btn" data-id="' + esc(s.id) + '">推荐岗位</button></td>' +
         '</tr>';
     }).join('');
     const pageCount = Math.max(1, Math.ceil(state.list.length / PAGE_SIZE));
@@ -103,6 +103,7 @@
       updateSel();
     });
     body.querySelectorAll('.view-btn').forEach(b => b.onclick = () => showProfile(b.dataset.id));
+    body.querySelectorAll('.rec-btn').forEach(b => b.onclick = () => { location.hash = '#/recommend?sid=' + b.dataset.id; });
     body.querySelector('#btn-export').onclick = exportSummary;
     body.querySelector('#btn-csv').onclick = exportCsv;
     const prev = body.querySelector('#pg-prev');

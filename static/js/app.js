@@ -93,6 +93,7 @@
     { key: 'talent', label: '学生人才库' },
     { key: 'jobs', label: '岗位管理' },
     { key: 'match', label: 'AI 智能匹配' },
+    { key: 'recommend', label: '岗位推荐' },
     { key: 'reports', label: '报告中心' },
     { key: 'settings', label: '系统设置', adminOnly: true },
   ];
@@ -101,6 +102,7 @@
     talent: () => window.Talent.render(),
     jobs: () => window.Jobs.render(),
     match: () => window.Match.render(),
+    recommend: () => window.Recommend.render(),
     reports: () => window.Reports.render(),
     settings: () => window.Settings.render(),
   };
@@ -109,6 +111,7 @@
     talent: ['学生人才库', '多维筛选 · 能力画像 · 批量导出'],
     jobs: ['岗位管理', '维护招聘岗位与能力权重'],
     match: ['AI 智能匹配', 'AI 驱动 · 岗位 × 学生精准匹配'],
+    recommend: ['岗位推荐', '基于学生在校情况智能分析适合岗位 · 能力诊断与提升建议'],
     reports: ['报告中心', '历史匹配记录 · 预览 · 导出 PDF'],
     settings: ['系统设置', '指标权重 · 用户权限 · 数据导入 · AI 配置（管理员）'],
   };
@@ -242,9 +245,15 @@
     (window.__charts || []).forEach(c => { try { c.resize(); } catch (e) { } });
   });
 
-  if (API.user && API.token) {
-    showApp();
-  } else {
-    showLogin();
+  // 启动推迟到 window.load：确保 app.js 之后的各业务脚本（Dashboard/Talent 等）
+  // 都已加载并挂载到 window，避免整页首次加载时 route() 调用到未定义模块。
+  function boot() {
+    if (API.user && API.token) {
+      showApp();
+    } else {
+      showLogin();
+    }
   }
+  if (document.readyState === 'complete') boot();
+  else window.addEventListener('load', boot);
 })();
